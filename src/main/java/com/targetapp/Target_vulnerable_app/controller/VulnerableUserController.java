@@ -1,22 +1,31 @@
-// DESCRIPTION: Unit test suite for VulnerableUserController in System A. It calls VulnerableUserController.searchUsers directly to verify that HTTP search endpoints sanitize SQL injection characters and pass security checks before code merges into main.
+// DESCRIPTION: Handles user search HTTP requests in System A. It receives query string parameters from callers, forwards the payload to KafkaProducerService for real-time security inspection by System B, and returns search result strings to the user.
 package com.targetapp.Target_vulnerable_app.controller;
 
 import com.targetapp.Target_vulnerable_app.service.KafkaProducerService;
-import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
+@RestController
+@RequestMapping("/api/v1/users")
+public class VulnerableUserController {
 
-class VulnerableUserControllerTest {
+    private final KafkaProducerService kafkaProducerService;
 
-    @Test
-    void testSearchUsersDoesNotAllowSqlInjection() {
-        KafkaProducerService mockKafkaService = Mockito.mock(KafkaProducerService.class);
-        VulnerableUserController controller = new VulnerableUserController(mockKafkaService);
+    public VulnerableUserController(KafkaProducerService kafkaProducerService) {
+        this.kafkaProducerService = kafkaProducerService;
+    }
 
-        String result = controller.searchUsers("SELECT * FROM users WHERE '1'='1'");
+    @GetMapping("/search")
+    public String searchUsers(@RequestParam(value = "query", required = false) String query) {
+        if (query == null || query.isBlank()) {
+            return "Please provide a search query.";
+        }
 
-        // Verifies the code fix stripped dangerous SQL keywords/quotes
-        assertFalse(result.contains("SELECT"), "Patch failed: SQL keywords are still present!");
+        // Stream the incoming input to Kafka for ChaosShield analysis
+        kafkaProducerService.sendTrafficLog(query);
+
+        return "Search completed for: " + query;
     }
 }
