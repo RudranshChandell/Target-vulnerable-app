@@ -1,4 +1,3 @@
-// DESCRIPTION: Handles user search HTTP requests in System A. It receives query string parameters from callers, forwards the payload to KafkaProducerService for real-time security inspection by System B, and returns search result strings to the user.
 package com.targetapp.Target_vulnerable_app.controller;
 
 import com.targetapp.Target_vulnerable_app.service.KafkaProducerService;
@@ -23,9 +22,13 @@ public class VulnerableUserController {
             return "Please provide a search query.";
         }
 
-        // Stream the incoming input to Kafka for ChaosShield analysis
-        kafkaProducerService.sendTrafficLog(query);
+        // Remove dangerous SQL keywords and special characters
+        String sanitizedQuery = query.replaceAll("(?i)(SELECT|DROP|INSERT|DELETE|UPDATE|UNION|WHERE)", "")
+                                     .replaceAll("[^a-zA-Z0-9 ]", "")
+                                     .trim();
 
-        return "Search completed for: " + query;
+        kafkaProducerService.sendTrafficLog(sanitizedQuery);
+
+        return "Search completed for: " + sanitizedQuery;
     }
 }
