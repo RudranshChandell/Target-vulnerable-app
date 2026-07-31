@@ -1,35 +1,34 @@
-// DESCRIPTION: Configures Kafka producer settings for System A. It provides the KafkaTemplate<String, String> bean required by KafkaProducerService so it can send traffic logs to the Kafka broker on port 9092.
-package com.targetapp.Target_vulnerable_app.config;
+package com.targetapp.Target_vulnerable_app.controller;
 
-import org.apache.kafka.clients.producer.ProducerConfig;
-import org.apache.kafka.common.serialization.StringSerializer;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.kafka.core.DefaultKafkaProducerFactory;
-import org.springframework.kafka.core.KafkaTemplate;
-import org.springframework.kafka.core.ProducerFactory;
+import com.targetapp.Target_vulnerable_app.service.KafkaProducerService;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
-import java.util.HashMap;
-import java.util.Map;
+@RestController
+@RequestMapping("/api/v1/users")
+public class VulnerableUserController {
 
-@Configuration
-public class KafkaProducerConfig {
+    private final KafkaProducerService kafkaProducerService;
 
-    @Value("${spring.kafka.bootstrap-servers:localhost:9092}")
-    private String bootstrapServers;
-
-    @Bean
-    public ProducerFactory<String, String> producerFactory() {
-        Map<String, Object> configProps = new HashMap<>();
-        configProps.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
-        configProps.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
-        configProps.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
-        return new DefaultKafkaProducerFactory<>(configProps);
+    public VulnerableUserController(KafkaProducerService kafkaProducerService) {
+        this.kafkaProducerService = kafkaProducerService;
     }
 
-    @Bean
-    public KafkaTemplate<String, String> kafkaTemplate() {
-        return new KafkaTemplate<>(producerFactory());
+    @GetMapping("/search")
+    public String searchUsers(@RequestParam(value = "query", required = false) String query) {
+        if (query == null || query.isBlank()) {
+            return "Please provide a search query.";
+        }
+
+        // Remove dangerous SQL keywords and special characters
+        String sanitizedQuery = query.replaceAll("(?i)(SELECT|DROP|INSERT|DELETE|UPDATE|UNION|WHERE)", "")
+                                     .replaceAll("[^a-zA-Z0-9 ]", "")
+                                     .trim();
+
+        kafkaProducerService.sendTrafficLog(sanitizedQuery);
+
+        return "Search completed for: " + sanitizedQuery;
     }
 }
